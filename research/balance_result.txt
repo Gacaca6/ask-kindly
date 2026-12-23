@@ -1,0 +1,37 @@
+LEARNING DATA. chance: 5.08% gave, $0.79 a message
+list of 50, first 3 people
+  k=0     10.22% gave  $0.81 a message
+  k=0.25  9.66% gave  $1.00 a message
+  k=0.5   8.35% gave  $1.32 a message
+  k=0.75  6.85% gave  $1.64 a message
+  k=1     5.82% gave  $1.77 a message
+  largest last gift 3.69% gave $1.61
+  most recent gift  7.59% gave $1.14
+  gave most often   7.42% gave $0.85
+list of 50, first 15 people
+  k=0     7.42% gave  $0.75 a message
+  k=0.25  7.37% gave  $0.82 a message
+  k=0.5   6.77% gave  $0.98 a message
+  k=0.75  5.61% gave  $1.10 a message
+  k=1     4.92% gave  $1.11 a message
+  largest last gift 3.77% gave $1.03
+  most recent gift  6.12% gave $0.88
+  gave most often   6.51% gave $0.81
+list of 150, first 3 people
+  k=0     12.44% gave  $0.97 a message
+  k=0.25  12.32% gave  $1.37 a message
+  k=0.5   10.90% gave  $1.84 a message
+  k=0.75  8.77% gave  $2.25 a message
+  k=1     6.56% gave  $2.43 a message
+  largest last gift 3.65% gave $2.06
+  most recent gift  9.61% gave $1.47
+  gave most often   7.56% gave $0.85
+list of 150, first 30 people
+  k=0     8.15% gave  $0.74 a message
+  k=0.25  8.04% gave  $0.83 a message
+  k=0.5   7.17% gave  $1.05 a message
+  k=0.75  5.72% gave  $1.21 a message
+  k=1     5.00% gave  $1.24 a message
+  largest last gift 3.60% gave $1.13
+  most recent gift  6.30% gave $0.90
+  gave most often   6.76% gave $0.79

@@ -1,0 +1,6 @@
+middle last gift in the learning data: 15.0 | mean gift per person asked: 0.79
+SMALL LISTS: average money per message when writing to 3 people (US$), 20,000 lists each
+    20 people: random 0.80 | most recent 0.97 | largest last gift 1.16 | model 1.27 | model minus largest gift +0.12 (simulation error 0.02)
+    50 people: random 0.76 | most recent 1.23 | largest last gift 1.61 | model 1.86 | model minus largest gift +0.26 (simulation error 0.03)
+   100 people: random 0.76 | most recent 1.38 | largest last gift 2.17 | model 2.42 | model minus largest gift +0.25 (simulation error 0.03)
+   200 people: random 0.80 | most recent 1.34 | largest last gift 2.77 | model 3.07 | model minus largest gift +0.30 (simulation error 0.04)

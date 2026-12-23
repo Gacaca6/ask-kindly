@@ -1,0 +1,8 @@
+.venv/
+*.zip
+cup98*
+valtargt.txt
+shots/
+android.txt
+iphone.txt
+__pycache__/

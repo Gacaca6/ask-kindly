@@ -1,0 +1,12 @@
+name: Notebook
+on: { push: { paths: ['notebook/**', '.github/workflows/notebook.yml'] } }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q pandas scikit-learn matplotlib nbconvert ipykernel && python notebook/build.py && time jupyter nbconvert --to notebook --execute --output-dir out --ExecutePreprocessor.timeout=900 notebook/ask-kindly.ipynb && jupyter nbconvert --to html --output-dir out out/ask-kindly.ipynb
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: notebook, path: 'out/' }

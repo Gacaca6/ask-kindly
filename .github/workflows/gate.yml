@@ -1,0 +1,13 @@
+name: Donor test
+on: { push: { paths: ['research/**', '.github/workflows/gate.yml'] } }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          B=https://kdd.ics.uci.edu/databases/kddcup98/epsilon_mirror
+          for f in cup98lrn.zip cup98val.zip valtargt.txt; do curl -fsSL --retry 5 -O $B/$f; done
+          unzip -qo cup98lrn.zip; unzip -qo cup98val.zip; ls -la
+          pip install -q pandas scikit-learn matplotlib && (python -W ignore research/thin_lists.py & python -W ignore research/balance.py > balance.txt & wait; cat balance.txt)

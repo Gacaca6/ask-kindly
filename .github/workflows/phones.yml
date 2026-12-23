@@ -1,0 +1,36 @@
+name: Virtual phones
+on: { push: { paths: ['app/**', 'test-files/**', '.github/workflows/phones.yml'] }, workflow_dispatch: { inputs: { iphone: { type: boolean, default: true } } } }
+concurrency: { group: phones, cancel-in-progress: true }
+jobs:
+  # Every change: one Android phone and one iPhone. When started by hand: three Android phones side by side.
+  android:
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { n: "${{ fromJSON(github.event_name == 'workflow_dispatch' && '[1,2,3]' || '[1]') }}" } }
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: python3 test-files/phones.py android.txt 3 &
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, disable-animations: true, script: bash test-files/android.sh }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "android-${{ matrix.n }}", path: 'shots/' }
+  iphone:
+    if: github.event_name != 'workflow_dispatch' || inputs.iphone
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          mkdir -p shots; python3 test-files/phones.py iphone.txt 2 & SERVER=$!
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; r=[(k,x) for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]; k,x=sorted(r,key=lambda t:t[0])[-1]; print(x['udid']); print(k.split('.')[-1],x['name'],file=sys.stderr)")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null; sleep 5
+          shot() { xcrun simctl openurl "$ID" "$1" || (sleep 15; xcrun simctl openurl "$ID" "$1"); sleep "${3:-8}"; xcrun simctl io "$ID" screenshot "shots/iphone-$2.png" 2> /dev/null; }
+          shot "http://localhost:8095/manifest.webmanifest" warm-up 10 # a slow first start made the script open the page twice
+          shot "http://localhost:8095/?run" start 15; CODE=0; bash test-files/wait.sh iphone.txt 200 || CODE=1
+          shot "http://localhost:8095/?a" today; for v in people animals add; do shot "http://localhost:8095/?$v#$v" $v; done
+          kill $SERVER; xcrun simctl terminate "$ID" com.apple.mobilesafari; sleep 2; ! curl -s -m 3 http://localhost:8095/ > /dev/null || CODE=1; shot "http://localhost:8095/?offline#today" offline 12; python3 test-files/phones.py iphone.txt 2 & bash test-files/seen.sh iphone.txt offline | tee off.txt; grep -q "from the offline copy" off.txt || CODE=1; grep ^SHOWN iphone.txt; exit $CODE
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: iphone, path: 'shots/' }

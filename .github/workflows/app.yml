@@ -1,0 +1,10 @@
+name: App tests
+on: { push: { paths: ['app/**', '.github/workflows/app.yml'] } }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: node --test app/*.test.mjs
