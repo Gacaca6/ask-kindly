@@ -107,8 +107,10 @@ pd.DataFrame(o, index=[f'k = {k}' for k in KS] + ['Largest last gift', 'Most rec
 #
 # An earlier version of the app used k = 1. We changed it after section 10 showed that its picks replied hardly more often than chance.
 #
-# ### When only one gift is written down
-# Many rescuers will only remember the last gift. Then ten of the twelve facts are missing or false. So for anyone with one gift on the list, we try a second formula that uses just two facts: how long ago, and how much. Learning data again.
+# ### When only a few gifts are written down
+# Many rescuers will only remember the last gift. Then ten of the twelve facts are missing or false. So we try a second formula that uses just two facts: how long ago, and how much. Learning data again.
+#
+# Who should get it? Using it only for people with one gift has a flaw we found while filming the app: writing down a second, older gift could *lower* a person's place. So we also try it for everyone with up to three gifts.
 
 # %%
 TWO = ['months_since_last', 'last_gift']
@@ -117,22 +119,24 @@ def only_last(X):
     for c in ('total', 'average', 'largest', 'smallest', 'recent_total'): X[c] = X.last_gift
     return X
 def value(w, X): p, m = apply(w, X); return p * m ** .5
-Xt, one = only_last(Xl), (Xl.gifts == 1).values; whole, wrong, two = np.zeros(len(y)), np.zeros(len(y)), np.zeros(len(y))
+Xt, one, few = only_last(Xl), (Xl.gifts == 1).values, (Xl.gifts <= 3).values; whole, wrong, two = np.zeros(len(y)), np.zeros(len(y)), np.zeros(len(y))
 for tr, te in StratifiedKFold(5, shuffle=True, random_state=0).split(Xl, y):
     w1, w2 = readable(Xl.iloc[tr], y[tr], a[tr]), readable(Xl.iloc[tr][TWO], y[tr], a[tr]); whole[te], wrong[te], two[te] = value(w1, Xl.iloc[te]), value(w1, Xt.iloc[te]), value(w2, Xl.iloc[te][TWO])
 half = np.random.default_rng(4).random(len(y)) < .5; since = -Xl.months_since_last.values; res = {}
-for name, thin in (('complete list', one & False), ('half have one gift written down', half), ('all have one gift written down', half | True)):
-    o = draw([np.where(thin, wrong, whole), np.where(thin | one, two, whole), since], y, a)
-    for k, m_ in enumerate(('twelve facts for everyone', 'two facts for one-gift people', 'most recent gift')): res[name, m_] = f'{o[k, 0]:.1%}', round(o[k, 1], 2)
+for name, thin in (('complete list', one & False), ('half have one gift written down', half), ('all have one gift written down', half | True), ('only people who gave 1 to 3 times', few)):
+    s_ = [np.where(thin, wrong, whole), np.where(thin | one, two, whole), np.where(thin | few, two, whole), since]
+    if thin is few: s_ = [whole, np.where(one, two, whole), two, since]; o = draw([v[few] for v in s_], y[few], a[few])
+    else: o = draw(s_, y, a)
+    for k, m_ in enumerate(('twelve facts for everyone', 'two facts for one gift', 'two facts for up to three', 'most recent gift')): res[name, m_] = f'{o[k, 0]:.1%}', round(o[k, 1], 2)
 pd.DataFrame(res, index=['gave', 'money per message']).T
 
 # %% [markdown]
-# On mixed lists the two-fact formula is better on both replies and money, and on complete lists nothing is lost. **So people with one gift on the list get the two-fact formula.** When nobody has more than one gift, "most recent first" gets slightly more replies and ours slightly more money.
+# On mixed lists the two-fact formula is better on both replies and money, and on complete lists nothing is lost. **So people with up to three gifts on the list get the two-fact formula.** That also removes the flaw. When a list holds only people with few gifts, "most recent first" gets more replies, and ours gets about the same money or slightly more. If such a list were complete, twelve facts would do a little better (last block of the table). We accept that, because a rescuer's notes are rarely complete, and nobody should move down because of an extra gift.
 #
 # ## 5. Test it on 96,367 people it has never seen
 
 # %%
-K = .5; W, W2 = readable(Xl, y, a), readable(Xl[TWO], y, a); p, m = apply(W, Xv); most = p * m; p2, m2 = apply(W2, Xv[TWO]); solo = (Xv.gifts == 1).values; p, m = np.where(solo, p2, p), np.where(solo, m2, m); score = p * m ** K; best = cv.drop(['Readable model', 'Boosted trees']).index[0]; gave = val.TARGET_B.values.astype(float)
+K = .5; W, W2 = readable(Xl, y, a), readable(Xl[TWO], y, a); p, m = apply(W, Xv); most = p * m; p2, m2 = apply(W2, Xv[TWO]); solo = (Xv.gifts <= 3).values; p, m = np.where(solo, p2, p), np.where(solo, m2, m); score = p * m ** K; best = cv.drop(['Readable model', 'Boosted trees']).index[0]; gave = val.TARGET_B.values.astype(float)
 def look(s, share=.1): j = np.argsort(-(np.asarray(s, float) + rng.random(len(s)) * 1e-9))[:int(len(s) * share)]; return gave[j].mean(), money[j].mean(), money[j].sum() / money.sum()
 table = pd.DataFrame({n: look(s) for n, s in [('Ask Kindly (equal weight)', score), ('Same model, only money', most), *((k, r(Xv)) for k, r in rules.items()), ('Chance', rng.random(len(val)))]}, index=['gave', 'money per message', 'share of all money']).T
 d = []
@@ -163,7 +167,7 @@ print('largest gap between stated and real chance, in ten groups:', f'{(b.said -
 C = list(Xv); cash = [C.index(c) for c in ('total', 'average', 'last_gift', 'largest', 'smallest', 'recent_total')]; V = Xv.values
 def page_score(rows, X=V):
     x = X[rows].copy(); x[:, cash] *= 15 / max(np.median(x[:, C.index('last_gift')]), 1e-9); L = np.column_stack([np.ones(len(x)), np.nan_to_num(np.log1p(np.clip(x, 0, None)))]); f = lambda M, w: 1 / (1 + np.exp(-M @ w[0])) * np.exp(M @ w[1]) ** K
-    return np.where(x[:, C.index('gifts')] == 1, f(L[:, [0] + [C.index(c) + 1 for c in TWO]], W2), f(L, W))
+    return np.where(x[:, C.index('gifts')] <= 3, f(L[:, [0] + [C.index(c) + 1 for c in TWO]], W2), f(L, W))
 def small(n, times=20000, X=V, seed=1):
     r = np.random.default_rng(seed); out = np.zeros((4, 2)); L, R = C.index('last_gift'), C.index('months_since_last')
     for t in range(times):
@@ -210,7 +214,7 @@ pd.DataFrame(rows).T
 # How many give in the top tenth of each group, compared with that group's average.
 
 # %%
-groups = {'Gave once before': Xv.gifts == 1, 'Gave 2 to 5 times': Xv.gifts.between(2, 5), 'Gave 6 to 15 times': Xv.gifts.between(6, 15), 'Gave more than 15 times': Xv.gifts > 15, 'Last gift 18 months ago or less': Xv.months_since_last <= 18, 'Last gift longer ago': Xv.months_since_last > 18}; G = []
+groups = {'Gave once before': Xv.gifts == 1, 'Gave 2 or 3 times': Xv.gifts.between(2, 3), 'Gave 4 to 15 times': Xv.gifts.between(4, 15), 'Gave more than 15 times': Xv.gifts > 15, 'Last gift 18 months ago or less': Xv.months_since_last <= 18, 'Last gift longer ago': Xv.months_since_last > 18}; G = []
 for n, k in groups.items():
     k = k.values
     if k.sum() < 1000: print('too few to judge:', n, int(k.sum())); continue
@@ -242,5 +246,5 @@ same = pd.Series(app).corr(pd.Series(score), method='spearman'); print('order ma
 # ## Limits
 # - Letters in the United States in 1997, not WhatsApp in Malaysia in 2027.
 # - Almost everyone in the data last gave 13 to 24 months before. More recent donors are a guess, so the app leaves anyone alone for 60 days after a gift or a message.
-# - The test records were first scored with an earlier goal (k = 1). Seeing few extra replies there made us ask the question in section 4, but the answer, k = 0.5, was chosen on the learning data. Later sections reuse the test records to describe the finished method.
+# - The test records were first scored with an earlier goal (k = 1). Seeing few extra replies there made us ask the question in section 4, but the answer, k = 0.5, was chosen on the learning data. So was the two-fact formula for people with up to three gifts. Later sections reuse the test records to describe the finished method.
 # - The model knows who gave before. It does not know whether a message about an adopted animal works better than another message. We found no fair test of that for WhatsApp.
