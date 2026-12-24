@@ -1,4 +1,5 @@
 // Turns the lists people really keep (notes, chat exports, bank statements, spreadsheets) into people and gifts. Runs only on this device.
+import { LOCAL } from './places.js';
 const MONTHS = { jan: 0, january: 0, januari: 0, feb: 1, february: 1, februari: 1, mar: 2, march: 2, mac: 2, apr: 3, april: 3, may: 4, mei: 4, jun: 5, june: 5, jul: 6, july: 6, julai: 6, aug: 7, august: 7, ogos: 7, ogo: 7, sep: 8, sept: 8, september: 8, oct: 9, october: 9, okt: 9, oktober: 9, nov: 10, november: 10, dec: 11, december: 11, dis: 11, disember: 11 };
 const M = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|'), YEAR = "(?:['’]?\\d{4}|['’]\\d{2}|\\d{2})";
 const NUM = '\\d{1,3}(?:[,.]\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d{1,2})?(?!\\d)';
@@ -26,11 +27,9 @@ function findDate(text, order, now) {
   return { date: null, rest: text };
 }
 
-/** Mobile numbers people write without a leading 0 or +, by dialling code. */
-const LOCAL = { 1: /^1?[2-9]\d\d[2-9]\d{6}$/, 30: /^69\d{8}$/, 34: /^[67]\d{8}$/, 39: /^3\d{8,9}$/, 48: /^[4-8]\d{8}$/, 51: /^9\d{8}$/, 52: /^[1-9]\d{9}$/, 55: /^[1-9]\d9\d{8}$/, 56: /^9\d{8}$/, 57: /^3\d{9}$/, 65: /^[689]\d{7}$/, 91: /^[6-9]\d{9}$/, 351: /^9\d{8}$/, 852: /^[4-9]\d{7}$/, 977: /^9[78]\d{8}$/ };
 function localPhone(text, dial) {
   const re = LOCAL[dial]; if (!re) return null;
-  for (const m of text.matchAll(/(?<![\d.,])\(?\d+\)?(?:[ .-]{1,2}\(?\d+\)?)*/g)) {
+  for (const m of text.matchAll(/(?<![\d.,+])\(?\d+\)?(?:[ .-]{1,2}\(?\d+\)?)*/g)) {
     if (/(?:\bref\w*|\btxn|\btrans\w*|\bacc\w*|\bid|\bno|#)[ .:#-]*$/i.test(text.slice(Math.max(0, m.index - 30), m.index))) continue; // a bank reference, not a phone
     const g = [...m[0].matchAll(/\(?\d+\)?/g)];
     for (let len = Math.min(g.length, 6); len > 0; len--) for (let i = 0; i + len <= g.length; i++) {
@@ -42,6 +41,7 @@ function localPhone(text, dial) {
 
 export function phoneIn(text, dial) {
   for (const m of text.matchAll(/(?<!\d[.,]?)(?:\+\s?\d|0\d|60\d)[\d]*(?:[ ()-]{1,2}\d{2,})*/g)) {
+    if (LOCAL[dial] && /^60/.test(m[0])) continue; // 60 is Malaysia's code, but also the start of Vancouver's 604
     let s = m[0]; const max = /^(?:\+|00)/.test(s) ? 15 : 12;
     while (s.replace(/\D/g, '').length > max && /[ ()-]+\d+$/.test(s)) s = s.replace(/[ ()-]+\d+$/, '');
     const n = s.replace(/\D/g, '').length; if (n >= 9 && n <= max) return { phone: s.trim(), rest: text.replace(s, ' | ') };
