@@ -1,5 +1,5 @@
 // Works without a connection after the first visit. Fresh copy first, saved copy if the network is slow or gone.
-const NAME = 'ask-kindly-7', NEEDED = ['./', 'style.css', 'app.js', 'model.js', 'read.js', 'words.js', 'places.js', 'sample.js', 'store.js', 'xlsx.js', 'check.js', 'practice.html', 'practice.js'];
+const NAME = 'ask-kindly-8', NEEDED = ['./', 'style.css', 'app.js', 'model.js', 'read.js', 'words.js', 'places.js', 'sample.js', 'store.js', 'xlsx.js', 'check.js', 'practice.html', 'practice.js'];
 const NICE = ['manifest.webmanifest', 'fonts/sansita.woff2', 'fonts/atkinson-hyperlegible-next.woff2', 'pets/boss.jpg', 'pets/biscuit.jpg', 'pets/captain.jpg', 'pets/kopi.jpg', 'icon-192.png'];
 // On a poor connection each file gets three tries, and a missing photo or font does not stop the app from working offline.
 async function keep(c, f, tries = 3) { for (let i = 1; ; i++) try { return await c.add(new Request(f, { signal: AbortSignal.timeout(20000) })); } catch (e) { if (i === tries) throw e; await new Promise(r => setTimeout(r, 700 * i)); } }

@@ -19,3 +19,11 @@ test('Malay notes', () => assert.deepEqual(flat(read('12 Mac 2026 dari Farah RM2
 test('empty and junk input', () => { for (const t of ['', '\n\n', 'hello', '???', '😀😀']) assert.deepEqual(read(t).people, []); });
 test('column names people really use', () => { for (const h of ['Donor,Amount (RM),Date received', 'Full Name,Donation,Date', 'Nama Penderma,Jumlah Derma,Tarikh', 'Sender name,Credit,Transaction date', 'From,Total,When']) assert.deepEqual(flat(read(h + '\nTom,20,2026-04-01')), ['Tom|20|2026-04-01|'], h); const p = read('Pet name,Donor name,Amount,Date\nBoss,Tom,20,2026-04-01').people[0]; assert.equal(p.name, 'Tom'); assert.equal(p.gifts[0].note, 'Boss'); });
 test('comma lists without column names', () => assert.deepEqual(flat(read('Tom,20,2026-04-01\n01/04/2026,Aisha,1250.50,0123456789\nPriya;30,00;13.4.2026\nLee,5 May 2026,15')), ['Tom|20|2026-04-01|', 'Aisha|1250.5|2026-04-01|0123456789', 'Priya|30|2026-04-13|', 'Lee|15|2026-05-05|']));
+test('numbers written the way each country writes them, without 0 or +', () => {
+  for (const [dial, line, phone] of [['1', 'Jon Tremblay 514-555-0142 $100 2026-10-20', '514-555-0142'], ['1', 'Jon Tremblay (514) 555-0142 $100 2026-10-20', '(514) 555-0142'], ['1', 'Jon Tremblay $100 514.555.0142 2026-10-20', '514.555.0142'], ['1', 'Jon Tremblay 1 514 555 0142 100 2026-10-20', '1 514 555 0142'], ['91', 'Jon Tremblay 98765 43210 ₹100 2026-10-20', '98765 43210'], ['65', 'Jon Tremblay $100 9123 4567 2026-10-20', '9123 4567'], ['34', 'Jon Tremblay 612 34 56 78 100€ 2026-10-20', '612 34 56 78'], ['55', 'Jon Tremblay (11) 91234-5678 R$ 100 2026-10-20', '(11) 91234-5678']])
+    assert.deepEqual(flat(read(line, { dial })), [`Jon Tremblay|100|2026-10-20|${phone}`], line);
+});
+test('an amount, a date or a bank reference is not taken for a phone number', () => {
+  for (const line of ['Tom $1,200.00 2026-10-20', 'Tom $100 2026-10-20 ref 5145550142', 'Tom $100 2026-10-20 Ref: 514 555 0142', 'Tom $100 20/10/2026', 'Tom $100 2026-10-20 4839-2018-4711-9024']) for (const dial of ['1', '65', '52', '91']) assert.equal(read(line, { dial }).people[0]?.phone, '', `${dial} ${line}`);
+  const t = Date.now(); for (const s of ['1 '.repeat(20000), '5'.repeat(50000), '(5) '.repeat(20000), '514-555-'.repeat(8000)]) phoneIn(s, '1'); assert.ok(Date.now() - t < 1500, `${Date.now() - t} ms`);
+});

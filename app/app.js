@@ -146,7 +146,7 @@ async function readFile(f) {
     if (b[0] === 0x50 && b[1] === 0x4b) input = await (await import('./xlsx.js')).readXlsx(buf);
     else if (b[0] === 0xd0 && b[1] === 0xcf || b[0] === 0x25 && b[1] === 0x50) throw new Error('old Excel or PDF');
     else input = b[0] === 0xff && b[1] === 0xfe ? new TextDecoder('utf-16le').decode(buf) : (() => { try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1252').decode(buf); } })().replace(/^\ufeff/, '');
-    review = { ...readList(input), input }; render(true);
+    review = { ...readList(input, { dial: S.me.dial }), input }; render(true);
   } catch { say(w.badFile); }
 }
 
@@ -222,7 +222,7 @@ const DO = {
 const FORM = {
   gift: f => { const a = value(f.amount), p = person(f.who); if (!(a > 0)) return say(w.needAll); if (f.date > day()) return say(w.future); const n = needNow(); change(w.giftAdded(p.name, money(a)), () => { person(p.id).gifts.push({ date: f.date, amount: a, animal: n?.animal || '', need: n?.id || '' }); S.drafts = {}; }, { link: wa(p, thanks(lang, { person: p.name, me: S.me.name, amount: money(a), need: n })), label: w.thank }); },
   person: f => change(w.savedMsg, () => { Object.assign(person(f.id), { name: f.name.trim(), phone: f.phone.trim() }); delete S.drafts[f.id]; }),
-  read: f => { if (!f.text.trim()) return $('#paste').focus(); review = { ...readList(f.text), input: f.text }; render(true); scrollTo(0, 0); },
+  read: f => { if (!f.text.trim()) return $('#paste').focus(); review = { ...readList(f.text, { dial: S.me.dial }), input: f.text }; render(true); scrollTo(0, 0); },
   one: f => { const a = value(f.amount); if (!f.name.trim() || !(a > 0) || !f.date) return say(w.needAll); if (f.date > day()) return say(w.future); change(w.kept(1), () => addPeople([{ name: f.name.trim(), full: f.name.trim(), phone: f.phone.trim(), gifts: [{ date: f.date, amount: a, animal: f.animal || '' }] }])); },
   keep: f => {
     const list = review.people.map((p, i) => ({ ...p, gifts: p.gifts.map(g => ({ ...g })), name: f['n' + i].trim() || p.name, drop: f['x' + i] })).filter(p => !p.drop);
@@ -249,7 +249,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'about') { S.drafts[current] = { animal: t.value, text: draft(person(current), t.value) }; opened = false; delete S.day.opened; persist(); render(); $('#about')?.focus({ preventScroll: true }); }
   if (t.id === 'lang') { lang = t.value; pref.set('lang', lang); S.drafts = {}; if (mode === 'sample') { S = sample(lang); S.day.date = day(); current = null; } persist(); render(); $('#lang').focus(); }
   if (t.id === 'country') { const p = PLACES.find(x => x.code === t.value); if (p) { t.form.money.value = p.money; t.form.dial.value = p.dial; } }
-  if (t.name === 'order' && review) { review = { ...readList(review.input, { order: t.value }), input: review.input }; render(); $('[name=order]:checked')?.focus(); }
+  if (t.name === 'order' && review) { review = { ...readList(review.input, { order: t.value, dial: S.me.dial }), input: review.input }; render(); $('[name=order]:checked')?.focus(); }
   if (t.id === 'file' && f) readFile(f);
   if (t.id === 'photo' && f) { try { const d = await store.shrink(f); t.form.picture.value = d; $('#shot').innerHTML = `<img src="${d}" alt="">`; } catch { say(w.badPhoto); } }
   if (t.id === 'restore' && f) { try { const d = store.fromBackup(await f.text()), old = S; S = d; S.day.date = day(); persist(); go('today'); render(true); say(w.restored, { back: () => { S = old; persist(); render(true); } }); } catch { say(w.badBackup); } }

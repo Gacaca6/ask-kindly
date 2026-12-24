@@ -26,12 +26,27 @@ function findDate(text, order, now) {
   return { date: null, rest: text };
 }
 
-export function phoneIn(text) {
+/** Mobile numbers people write without a leading 0 or +, by dialling code. */
+const LOCAL = { 1: /^1?[2-9]\d\d[2-9]\d{6}$/, 30: /^69\d{8}$/, 34: /^[67]\d{8}$/, 39: /^3\d{8,9}$/, 48: /^[4-8]\d{8}$/, 51: /^9\d{8}$/, 52: /^[1-9]\d{9}$/, 55: /^[1-9]\d9\d{8}$/, 56: /^9\d{8}$/, 57: /^3\d{9}$/, 65: /^[689]\d{7}$/, 91: /^[6-9]\d{9}$/, 351: /^9\d{8}$/, 852: /^[4-9]\d{7}$/, 977: /^9[78]\d{8}$/ };
+function localPhone(text, dial) {
+  const re = LOCAL[dial]; if (!re) return null;
+  for (const m of text.matchAll(/(?<![\d.,])\(?\d+\)?(?:[ .-]{1,2}\(?\d+\)?)*/g)) {
+    if (/(?:\bref\w*|\btxn|\btrans\w*|\bacc\w*|\bid|\bno|#)[ .:#-]*$/i.test(text.slice(Math.max(0, m.index - 30), m.index))) continue; // a bank reference, not a phone
+    const g = [...m[0].matchAll(/\(?\d+\)?/g)];
+    for (let len = Math.min(g.length, 6); len > 0; len--) for (let i = 0; i + len <= g.length; i++) {
+      const end = g[i + len - 1], s = m[0].slice(g[i].index, end.index + end[0].length); if (s.length < 24 && re.test(s.replace(/\D/g, ''))) return s;
+    }
+  }
+  return null;
+}
+
+export function phoneIn(text, dial) {
   for (const m of text.matchAll(/(?<!\d[.,]?)(?:\+\s?\d|0\d|60\d)[\d]*(?:[ ()-]{1,2}\d{2,})*/g)) {
     let s = m[0]; const max = /^(?:\+|00)/.test(s) ? 15 : 12;
     while (s.replace(/\D/g, '').length > max && /[ ()-]+\d+$/.test(s)) s = s.replace(/[ ()-]+\d+$/, '');
     const n = s.replace(/\D/g, '').length; if (n >= 9 && n <= max) return { phone: s.trim(), rest: text.replace(s, ' | ') };
   }
+  const s = localPhone(text, dial); if (s) return { phone: s, rest: text.replace(s, ' | ') };
   return { phone: '', rest: text };
 }
 
@@ -40,17 +55,17 @@ const nameFrom = rest => { for (const part of rest.replace(NOISE, ' ').split(/[|
 /** The name you would use to greet someone: stops before "bin", "binti", "a/l" and similar. */
 export const greet = full => full.split(/\s+(?:bin|binti|bte|bt|a\/l|a\/p|s\/o|d\/o)\b/i)[0].trim() || full;
 
-function readLine(line, order, now, header) {
+function readLine(line, order, now, header, dial) {
   if (/\bDR\b|\bdebit\b|(?:^|\s)-\s?(?:RM\s?)?\d[\d,]*\.\d{2}\b/.test(line)) return { out: true };
   const chat = line.match(/^\[?([\d/.-]+,?\s+[\d:.]+(?:\s?[ap]\.?m\.?)?)\]?\s*(?:-\s*)?([^:]{2,48}):\s*(.*)$/i);
   const time = /\b\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)\b|\b\d{1,2}:\d{2}(?::\d{2})?\b/gi;
   const pull = text => {
     const money = text.match(new RegExp(`${CODE}\\s*(${NUM})`, 'i')) || text.match(new RegExp(`(?<!\\d[.,]?)(${NUM})\\s*${CODE}`, 'i'));
-    if (money) { const p = phoneIn(text.replace(money[0], ' | ')); return { amount: number(money[1]), sure: true, ...p }; }
-    const p = phoneIn(text), all = [...p.rest.matchAll(new RegExp(`(?<!\\d[.,]?|\\p{L})(${NUM})(?![\\p{L}])`, 'gu'))], cents = all.find(m => /[.,]\d{2}$/.test(m[1])), hit = cents || all.at(-1);
+    if (money) { const p = phoneIn(text.replace(money[0], ' | '), dial); return { amount: number(money[1]), sure: true, ...p }; }
+    const p = phoneIn(text, dial), all = [...p.rest.matchAll(new RegExp(`(?<!\\d[.,]?|\\p{L})(${NUM})(?![\\p{L}])`, 'gu'))], cents = all.find(m => /[.,]\d{2}$/.test(m[1])), hit = cents || all.at(-1);
     return { amount: hit ? number(hit[1]) : null, sure: Boolean(cents) || all.length === 1, phone: p.phone, rest: hit ? p.rest.replace(hit[1], ' | ') : p.rest };
   };
-  if (chat) { const d = findDate(chat[1], order, now), a = pull(chat[3]); if (!a.amount) return { chatter: true }; return { name: tidy(chat[2]), date: d.date, amount: a.amount, phone: phoneIn(chat[2]).phone || a.phone, note: chat[3], sure: a.sure }; }
+  if (chat) { const d = findDate(chat[1], order, now), a = pull(chat[3]); if (!a.amount) return { chatter: true }; return { name: tidy(chat[2]), date: d.date, amount: a.amount, phone: phoneIn(chat[2], dial).phone || a.phone, note: chat[3], sure: a.sure }; }
   // commas that separate things, not thousands: "2026-04-01,20" or "50,0123456789"
   line = line.replace(/(\p{L}|\d[-/.]\d{1,2}[-/.]\d{1,4}|(?<![\p{L}\d.,])20\d\d),(?=\d)/gu, '$1 | ').replace(/(\d),(?=\d{4}-\d|\d{1,2}[-/.]\d{1,2}[-/.]\d|0\d{8}|\d{1,2} ?\p{L})/gu, '$1 | ');
   let d = findDate(line.replace(time, ' '), order, now), a = pull(d.rest);
@@ -85,7 +100,7 @@ export function readList(input, opts = {}) {
       if (/^\s*[-(]/.test(cash) || /DR$/i.test(cash)) { out++; return; }
       g = { name: tidy(at('name')) || nameFrom(at('about')), date: findDate(serial(at('date')), use, now).date, amount: number(cash), phone: at('phone').replace(/^(\d{9,11})$/, '$1'), note: at('animal') || at('about'), sure: true };
       if (!g.name && !g.date) return;
-    } else g = readLine(raw, use, now, header);
+    } else g = readLine(raw, use, now, header, opts.dial);
     if (g.out) return void out++; if (g.chatter) return; if (g.header) return void (header = g.header);
     if (!g.amount && !g.date && !g.phone && !/\d/.test(raw)) return;
     if (g.name && g.amount > 0 && g.date && g.date <= limit && g.sure) gifts.push(g);
